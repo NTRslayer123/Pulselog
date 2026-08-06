@@ -42,13 +42,15 @@ def load_raw_logs(raw_dir: str = "raw") -> List[Dict[str, Any]]:
 
 
 def group_logs_into_clusters(logs: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
-    """Cluster raw log payloads by log_hash or trace_id signature."""
+    """Cluster raw log payloads by service, log_level, and normalized message signature."""
     clusters: Dict[str, List[Dict[str, Any]]] = {}
     for log in logs:
-        # Group key by service + log_level + log_hash or trace_id prefix
         service = log.get("service", "unknown")
         level = log.get("log_level", "INFO")
-        log_hash = log.get("log_hash") or log.get("trace_id", "default_cluster")[:12]
+        msg = log.get("message", "")
+        # Clean message signature (first 50 chars without digits/UUIDs)
+        msg_sig = re.sub(r'\d+|[a-f0-9]{8,}', '', msg[:50]).strip()
+        log_hash = log.get("log_hash") or hashlib.md5(f"{service}:{level}:{msg_sig}".encode()).hexdigest()[:8]
         
         cluster_key = f"{service}:{level}:{log_hash}"
         if cluster_key not in clusters:
@@ -65,6 +67,28 @@ def call_llm_classification(cluster: List[Dict[str, Any]]) -> Dict[str, Any]:
     log_level = sample.get("log_level", "ERROR")
     message = sample.get("message", "")
     stack_trace = sample.get("stack_trace", "")
+
+    # Fast heuristic fallback if no valid Groq API key is set
+    if not groq_client or not GROQ_API_KEY or GROQ_API_KEY == "your_groq_api_key_here":
+        severity = "CRITICAL" if log_level in ["CRITICAL", "FATAL"] else ("ERROR" if log_level == "ERROR" else "WARN")
+        category = "Infrastructure Failure"
+        if "Connection" in message or "pool" in message.lower():
+            category = "Connection Pool Exhaustion"
+        elif "Timeout" in message or "504" in message:
+            category = "Infrastructure Timeout"
+        elif "deadlock" in message.lower() or "Postgres" in message:
+            category = "Database Lock"
+        elif "Dependency failure" in message:
+            category = "Cascading Failure"
+
+        return {
+            "title": f"{category} in {service}",
+            "severity": severity,
+            "category": category,
+            "root_cause_summary": f"Automated cluster analysis identified {message[:120]}...",
+            "symptoms": f"Elevated error velocity of {total_events} events in {service}.",
+            "suggested_action": f"Inspect connection pool settings and network latency for {service}."
+        }
 
     prompt = f"""
 You are an expert Reliability Engineering & Incident Triaging AI. Analyze this cluster of {total_events} application error events from service '{service}'.
@@ -86,23 +110,22 @@ Respond ONLY with a valid JSON object matching this exact schema:
 }}
 """
 
-    if groq_client:
-        for attempt in range(3):
-            try:
-                response = groq_client.chat.completions.create(
-                    model="llama-3.3-70b-versatile",
-                    messages=[{"role": "user", "content": prompt}],
-                    response_format={"type": "json_object"},
-                    temperature=0.1,
-                    max_tokens=400
-                )
-                res_text = response.choices[0].message.content
-                return json.loads(res_text)
-            except Exception as err:
-                print(f"[!] Groq API attempt {attempt+1} failed: {err}")
-                time.sleep(2 * (attempt + 1))
+    for attempt in range(2):
+        try:
+            response = groq_client.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.2,
+                max_tokens=400,
+                response_format={"type": "json_object"}
+            )
+            res_text = response.choices[0].message.content
+            return json.loads(res_text)
+        except Exception as err:
+            print(f"[!] Groq API attempt {attempt+1} failed: {err}")
+            time.sleep(1)
 
-    # Offline Heuristic Fallback
+    # Offline Fallback
     severity = "CRITICAL" if log_level in ["CRITICAL", "FATAL"] else ("ERROR" if log_level == "ERROR" else "WARN")
     category = "Infrastructure Failure"
     if "Connection" in message or "pool" in message.lower():
@@ -127,7 +150,7 @@ Respond ONLY with a valid JSON object matching this exact schema:
 def write_wiki_incident(cluster_id: int, cluster_key: str, cluster: List[Dict[str, Any]], analysis: Dict[str, Any], wiki_dir: str = "wiki") -> str:
     """Generate Markdown post-mortem with YAML frontmatter in wiki/."""
     os.makedirs(wiki_dir, exist_ok=True)
-    inc_id = f"INC-2026-0805-{cluster_id:03d}"
+    inc_id = f"INC-2026-0805-{cluster_id:04d}"
     sample = cluster[0]
     
     timestamps = [item.get("timestamp") or item.get("first_seen") for item in cluster if item.get("timestamp")]

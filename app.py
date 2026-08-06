@@ -118,7 +118,7 @@ def render_dashboard_tab(graph_data: dict, severity_filter: list, search_query: 
     with col1:
         st.markdown(f"""
         <div class="metric-card" style="border-left-color: #FF4B4B;">
-            <div class="metric-value">{summary.get('incident_nodes', 0)}</div>
+            <div class="metric-value">{summary.get('incident_nodes', 0):,}</div>
             <div class="metric-label">Total Incidents Identified</div>
         </div>
         """, unsafe_allow_html=True)
@@ -126,7 +126,7 @@ def render_dashboard_tab(graph_data: dict, severity_filter: list, search_query: 
     with col2:
         st.markdown(f"""
         <div class="metric-card" style="border-left-color: #FFA500;">
-            <div class="metric-value">{summary.get('service_nodes', 0)}</div>
+            <div class="metric-value">{summary.get('service_nodes', 0):,}</div>
             <div class="metric-label">Microservices Affected</div>
         </div>
         """, unsafe_allow_html=True)
@@ -134,7 +134,7 @@ def render_dashboard_tab(graph_data: dict, severity_filter: list, search_query: 
     with col3:
         st.markdown(f"""
         <div class="metric-card" style="border-left-color: #00D26A;">
-            <div class="metric-value">{summary.get('total_cascades', 0)}</div>
+            <div class="metric-value">{summary.get('total_cascades', 0):,}</div>
             <div class="metric-label">Cascading Failure Edges</div>
         </div>
         """, unsafe_allow_html=True)
@@ -144,7 +144,7 @@ def render_dashboard_tab(graph_data: dict, severity_filter: list, search_query: 
         total_events = sum(t.get("event_count", 0) for t in timeline)
         st.markdown(f"""
         <div class="metric-card" style="border-left-color: #1E90FF;">
-            <div class="metric-value">{total_events}</div>
+            <div class="metric-value">{total_events:,}</div>
             <div class="metric-label">Raw Log Events Processed</div>
         </div>
         """, unsafe_allow_html=True)
