@@ -197,11 +197,12 @@ def render_topology_tab(graph_data: dict, severity_filter: list):
         st.subheader("Incident Cascade Network Topology")
         st.caption(f"Displaying {len(filtered_nodes)} nodes and {len(filtered_edges)} cascading dependency edges.")
         
-        # Display node inventory list with color badges
-        for n in filtered_nodes[:15]:
-            color = n.get("color", "#888")
-            sev_tag = f"[{n.get('severity')}]" if n.get('severity') else "[SERVICE]"
-            st.markdown(f"<span style='color:{color}; font-weight:bold;'>● {sev_tag}</span> **{n['id']}** — {n.get('title', '')}", unsafe_allow_html=True)
+        # Display complete node inventory list with color badges
+        with st.expander("📋 View Complete Topology Inventory Nodes", expanded=True):
+            for n in filtered_nodes:
+                color = n.get("color", "#888")
+                sev_tag = f"[{n.get('severity')}]" if n.get('severity') else "[SERVICE]"
+                st.markdown(f"<span style='color:{color}; font-weight:bold;'>● {sev_tag}</span> **{n['id']}** — {n.get('title', '')}", unsafe_allow_html=True)
 
     with col_detail:
         st.subheader("🔍 Incident Inspector")

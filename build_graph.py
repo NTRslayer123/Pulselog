@@ -98,7 +98,7 @@ def build_topology_graph(wiki_dir: str = "wiki", output_json: str = "graph.json"
         sev = r["severity"]
         G.add_node(
             node_id,
-            label=f"{r['id']}\n{r['title'][:20]}...",
+            label=f"{r['id']}\n{r['title']}",
             type="incident",
             service=r["service"],
             severity=sev,
@@ -108,7 +108,7 @@ def build_topology_graph(wiki_dir: str = "wiki", output_json: str = "graph.json"
             root_cause_summary=r["root_cause_summary"],
             color=COLOR_MAP.get(sev, "#FFA500"),
             shape="dot",
-            size=15 + min(r["event_count"], 30),
+            size=15 + min(r["event_count"], 50),
             title=f"Incident {r['id']}: {r['title']} ({sev})"
         )
         # Link incident node to its microservice
