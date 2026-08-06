@@ -110,7 +110,7 @@ Respond ONLY with a valid JSON object matching this exact schema:
 }}
 """
 
-    for attempt in range(2):
+    for attempt in range(1):
         try:
             response = groq_client.chat.completions.create(
                 model="llama-3.3-70b-versatile",
@@ -122,8 +122,8 @@ Respond ONLY with a valid JSON object matching this exact schema:
             res_text = response.choices[0].message.content
             return json.loads(res_text)
         except Exception as err:
-            print(f"[!] Groq API attempt {attempt+1} failed: {err}")
-            time.sleep(1)
+            print(f"[!] Groq API error / rate limit hit ({err}). Falling back to heuristic classification.")
+            break
 
     # Offline Fallback
     severity = "CRITICAL" if log_level in ["CRITICAL", "FATAL"] else ("ERROR" if log_level == "ERROR" else "WARN")
