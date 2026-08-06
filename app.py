@@ -55,6 +55,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
+@st.cache_data
 def load_graph_data(filepath: str = "graph.json") -> dict:
     """Load topology graph and timeline data from graph.json."""
     if not os.path.exists(filepath):
@@ -66,6 +67,7 @@ def load_graph_data(filepath: str = "graph.json") -> dict:
         return {}
 
 
+@st.cache_data
 def load_wiki_incidents(wiki_dir: str = "wiki") -> list:
     """Load wiki incident files."""
     files = glob.glob(os.path.join(wiki_dir, "*.md"))
@@ -99,6 +101,7 @@ def render_sidebar():
             os.system("python classify.py")
             os.system("python link.py")
             os.system("python build_graph.py")
+        st.cache_data.clear()
         st.sidebar.success("Pipeline executed successfully!")
         st.rerun()
 

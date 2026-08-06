@@ -160,15 +160,25 @@ def auto_link_incidents(wiki_dir: str = "wiki", threshold: float = 0.35) -> int:
     link_count = 0
 
     for i in range(n):
-        for j in range(i + 1, n):
+        candidates = []
+        for j in range(n):
+            if i == j:
+                continue
             cos_sim = float(np.dot(embeddings[i], embeddings[j]))
             decay = compute_temporal_decay(records[i]["first_seen"], records[j]["first_seen"])
             adj_sim = cos_sim * decay
 
-            if adj_sim >= threshold or (records[i]["service"] != records[j]["service"] and cos_sim >= 0.25):
-                id_i = records[i]["id"]
-                id_j = records[j]["id"]
+            if adj_sim >= 0.65 or (records[i]["service"] != records[j]["service"] and cos_sim >= 0.60):
+                candidates.append((j, adj_sim))
+
+        # Keep top 5 strongest correlated incident cascades per node
+        candidates.sort(key=lambda x: x[1], reverse=True)
+        for j, _ in candidates[:5]:
+            id_i = records[i]["id"]
+            id_j = records[j]["id"]
+            if id_j not in correlation_map[id_i]:
                 correlation_map[id_i].append(id_j)
+            if id_i not in correlation_map[id_j]:
                 correlation_map[id_j].append(id_i)
                 link_count += 1
 
