@@ -161,18 +161,27 @@ def write_wiki_incident(cluster_id: int, cluster_key: str, cluster: List[Dict[st
 
     affected_services = list(set(item.get("service") for item in cluster if item.get("service")))
 
+    def clean_yaml_val(val: Any) -> str:
+        return str(val or "").replace('"', "'").replace("\n", " ").strip()
+
+    title_clean = clean_yaml_val(analysis.get('title'))
+    service_clean = clean_yaml_val(sample.get('service', 'unknown'))
+    severity_clean = clean_yaml_val(analysis.get('severity', 'ERROR'))
+    category_clean = clean_yaml_val(analysis.get('category', 'General Error'))
+    summary_clean = clean_yaml_val(analysis.get('root_cause_summary', ''))
+
     content = f"""---
 id: {inc_id}
-title: "{analysis.get('title')}"
-service: "{sample.get('service', 'unknown')}"
-severity: "{analysis.get('severity', 'ERROR')}"
-category: "{analysis.get('category', 'General Error')}"
-root_cause_summary: "{analysis.get('root_cause_summary', '')}"
+title: "{title_clean}"
+service: "{service_clean}"
+severity: "{severity_clean}"
+category: "{category_clean}"
+root_cause_summary: "{summary_clean}"
 first_seen: "{first_seen}"
 last_seen: "{last_seen}"
 event_count: {total_events}
 affected_services:
-{chr(10).join(f'  - "{s}"' for s in affected_services)}
+{chr(10).join(f'  - "{clean_yaml_val(s)}"' for s in affected_services)}
 correlated_incidents: []
 ---
 
